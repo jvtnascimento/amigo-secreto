@@ -58,6 +58,11 @@
   .btn-copy{background:var(--green);color:#fff;padding:9px 14px;font-size:13px;white-space:nowrap}
   .btn-copy:hover{background:#17663f}
   .btn-copy.copied{background:var(--gold);color:#4a3505}
+  .btn-wa{background:#1faa55;color:#fff;padding:9px 12px;font-size:13px;white-space:nowrap}
+  .btn-wa:hover{background:#178a44}
+  .btn-sms{background:#eef3ef;color:var(--ink);padding:9px 12px;font-size:13px;white-space:nowrap}
+  .btn-sms:hover{background:#e0eae1}
+  .result-row{flex-wrap:wrap}
   .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
   .actions button{flex:1;min-width:160px}
   details summary{cursor:pointer;font-weight:700;font-size:15px;color:var(--green)}
@@ -98,8 +103,9 @@
       <div class="error" id="error"></div>
       <div class="field">
         <label for="names">Participantes</label>
-        <textarea id="names" rows="8" placeholder="Um nome por linha:&#10;Ana&#10;Bruno&#10;Carla&#10;Diego"></textarea>
+        <textarea id="names" rows="8" placeholder="Um por linha — nome e, se quiser, o celular:&#10;Ana, 11 99999-1111&#10;Bruno, 11 99999-2222&#10;Carla&#10;Diego"></textarea>
         <p class="count" id="count">0 participantes</p>
+        <p class="hint">Com o celular, o site gera botões para enviar o link de cada pessoa direto pelo seu WhatsApp ou SMS — de graça, do seu próprio número. Sem celular, é só copiar o link.</p>
       </div>
       <details>
         <summary>Restrições (opcional)</summary>
@@ -115,8 +121,8 @@
     <section class="card" id="results">
       <label>Sorteio feito! 🎉</label>
       <p class="hint" style="margin:0 0 8px">
-        Copie o link de cada pessoa e envie só para ela (WhatsApp, e-mail...).
-        Ao abrir, ela descobre quem tirou — sem ver os outros resultados.
+        Envie o link de cada pessoa <strong>só para ela</strong>, no privado — nunca no grupo.
+        Cada link revela apenas quem aquela pessoa tirou. Quem organiza o sorteio consegue ver todos os links, então guarde esta tela para você.
       </p>
       <div id="result-list"></div>
       <div class="actions">
@@ -152,7 +158,8 @@
 
   /* ---------- modo revelação ---------- */
   var params = new URLSearchParams(location.search);
-  var token = params.get("r");
+  var hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
+  var token = hashParams.get("r") || params.get("r");
   if (token) {
     try {
       var data = decodePayload(token);
@@ -180,13 +187,25 @@
     exclEl.value  = localStorage.getItem("amigo-secreto-restricoes") || "";
   } catch(e){}
 
-  function parseNames(){
+  function parsePeople(){
     var seen = {}, list = [];
     namesEl.value.split("\n").forEach(function(line){
-      var n = line.trim();
-      if (n && !seen[n.toLowerCase()]) { seen[n.toLowerCase()] = true; list.push(n); }
+      var t = line.trim();
+      if (!t) return;
+      var m = t.match(/^(.+?)[,;\t]\s*([+()\d][\d\s().-]*)$/);
+      var name = (m ? m[1] : t).trim();
+      var phone = m ? m[2].replace(/\D/g, "") : "";
+      if (phone.length === 10 || phone.length === 11) phone = "55" + phone;
+      if (phone.length < 12) phone = "";
+      if (name && !seen[name.toLowerCase()]) {
+        seen[name.toLowerCase()] = true;
+        list.push({ name: name, phone: phone });
+      }
     });
     return list;
+  }
+  function parseNames(){
+    return parsePeople().map(function(p){ return p.name; });
   }
   function updateCount(){
     var n = parseNames().length;
@@ -284,8 +303,11 @@
       return;
     }
     var base = location.origin + location.pathname;
+    var phones = {};
+    parsePeople().forEach(function(p){ phones[p.name] = p.phone; });
     lastLinks = names.map(function(name){
-      return { name: name, url: base + "?r=" + encodePayload({ from: name, to: result[name] }) };
+      return { name: name, phone: phones[name] || "",
+               url: base + "#r=" + encodePayload({ from: name, to: result[name] }) };
     });
     renderResults();
     $("results").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -300,13 +322,39 @@
       var span = document.createElement("span");
       span.className = "name";
       span.textContent = "🎁 " + item.name;
+      row.appendChild(span);
+      var msg = "Oi, " + item.name + "! 🎁 O sorteio do amigo secreto foi feito. " +
+        "Abra este link (só você!) para descobrir quem você tirou: " + item.url;
+      if (item.phone) {
+        var wa = document.createElement("button");
+        wa.className = "btn-wa";
+        wa.textContent = "WhatsApp";
+        wa.addEventListener("click", function(){
+          window.open("https://wa.me/" + item.phone + "?text=" + encodeURIComponent(msg), "_blank");
+        });
+        row.appendChild(wa);
+        var sms = document.createElement("button");
+        sms.className = "btn-sms";
+        sms.textContent = "SMS";
+        sms.addEventListener("click", function(){
+          location.href = "sms:+" + item.phone + "?&body=" + encodeURIComponent(msg);
+        });
+        row.appendChild(sms);
+      } else if (navigator.share) {
+        var share = document.createElement("button");
+        share.className = "btn-wa";
+        share.textContent = "Enviar";
+        share.addEventListener("click", function(){
+          navigator.share({ title: "Amigo Secreto", text: msg }).catch(function(){});
+        });
+        row.appendChild(share);
+      }
       var btn = document.createElement("button");
       btn.className = "btn-copy";
       btn.textContent = "Copiar link";
       btn.addEventListener("click", function(){
         copyText(item.url, btn);
       });
-      row.appendChild(span);
       row.appendChild(btn);
       list.appendChild(row);
     });
