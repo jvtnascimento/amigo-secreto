@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎁 Sorteio de Amigo Secreto</title>
+<meta name="description" content="Sorteie o amigo secreto e envie um link individual para cada participante descobrir quem tirou.">
+<style>
+  :root{
+    --bg:#0d2818; --bg2:#123524; --card:#ffffff; --ink:#1c2b21; --muted:#5c6f62;
+    --red:#c0392b; --red-dark:#96281b; --gold:#e9b44c; --green:#1e7d4f; --line:#e3e9e4;
+    --radius:16px; --shadow:0 18px 45px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(233,180,76,.25), transparent 60%),
+      radial-gradient(800px 500px at 110% 10%, rgba(192,57,43,.35), transparent 55%),
+      linear-gradient(160deg,var(--bg),var(--bg2));
+    padding:32px 16px 56px;
+  }
+  .wrap{max-width:680px;margin:0 auto}
+  header{text-align:center;color:#fff;margin-bottom:24px}
+  header .emoji{font-size:52px;line-height:1}
+  header h1{margin:10px 0 6px;font-size:clamp(28px,6vw,40px);letter-spacing:-.5px}
+  header p{margin:0;color:rgba(255,255,255,.82);font-size:16px}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;margin-bottom:18px}
+  label{display:block;font-weight:700;margin:0 0 8px;font-size:15px}
+  .hint{color:var(--muted);font-size:13px;margin:6px 0 0;line-height:1.45}
+  textarea{
+    width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;
+    font:inherit;font-size:15px;line-height:1.5;resize:vertical;background:#fbfdfb;
+  }
+  textarea:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(30,125,79,.15)}
+  .field{margin-bottom:18px}
+  .count{font-size:13px;color:var(--muted);margin-top:6px}
+  button{
+    font:inherit;font-weight:700;border:none;border-radius:12px;cursor:pointer;
+    padding:13px 20px;font-size:15px;transition:transform .08s, background .15s;
+  }
+  button:active{transform:scale(.98)}
+  .btn-draw{width:100%;background:var(--red);color:#fff;font-size:17px;padding:16px}
+  .btn-draw:hover{background:var(--red-dark)}
+  .btn-ghost{background:#eef3ef;color:var(--ink)}
+  .btn-ghost:hover{background:#e0eae1}
+  .error{display:none;background:#fdecea;color:#8c2418;border:1px solid #f5c6c0;
+    border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:16px;line-height:1.45}
+  .error.show{display:block}
+  #results{display:none}
+  #results.show{display:block}
+  .result-row{
+    display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);
+  }
+  .result-row:last-of-type{border-bottom:none}
+  .result-row .name{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .btn-copy{background:var(--green);color:#fff;padding:9px 14px;font-size:13px;white-space:nowrap}
+  .btn-copy:hover{background:#17663f}
+  .btn-copy.copied{background:var(--gold);color:#4a3505}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .actions button{flex:1;min-width:160px}
+  details summary{cursor:pointer;font-weight:700;font-size:15px;color:var(--green)}
+  details .field{margin-top:14px;margin-bottom:0}
+  /* Tela de revelação */
+  #reveal{display:none;text-align:center}
+  #reveal.show{display:block}
+  #reveal .who{color:var(--muted);font-size:16px;margin:0}
+  #reveal .gift{font-size:64px;margin:14px 0 4px}
+  #reveal .drawn{font-size:clamp(30px,8vw,44px);font-weight:800;margin:6px 0 4px;color:var(--red)}
+  #reveal .sub{color:var(--muted);margin:0 0 8px}
+  .hidden-name{filter:blur(14px);user-select:none;transition:filter .5s}
+  footer{text-align:center;color:rgba(255,255,255,.65);font-size:13px;margin-top:8px}
+  @media (max-width:480px){ .card{padding:18px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="emoji">🎁</div>
+    <h1>Amigo Secreto</h1>
+    <p>Sorteie e envie um link individual para cada participante.</p>
+  </header>
+
+  <!-- Revelação (quando abre um link individual) -->
+  <section class="card" id="reveal">
+    <p class="who" id="reveal-who"></p>
+    <div class="gift">🎄</div>
+    <p class="sub">Você tirou:</p>
+    <p class="drawn hidden-name" id="reveal-name"></p>
+    <p class="sub" id="reveal-sub">Toque no botão para revelar — sem deixar ninguém espiar! 👀</p>
+    <button class="btn-draw" id="btn-reveal" style="margin-top:14px">Revelar meu amigo secreto</button>
+  </section>
+
+  <!-- Organizador -->
+  <main id="organizer">
+    <section class="card">
+      <div class="error" id="error"></div>
+      <div class="field">
+        <label for="names">Participantes</label>
+        <textarea id="names" rows="8" placeholder="Um nome por linha:&#10;Ana&#10;Bruno&#10;Carla&#10;Diego"></textarea>
+        <p class="count" id="count">0 participantes</p>
+      </div>
+      <details>
+        <summary>Restrições (opcional)</summary>
+        <div class="field">
+          <label for="exclusions">Quem não pode tirar quem</label>
+          <textarea id="exclusions" rows="3" placeholder="Um par por linha, no formato:&#10;Ana &gt; Bruno&#10;Carla &gt; Diego"></textarea>
+          <p class="hint">Útil para casais ou quem já se tirou no ano passado. Ninguém tira a si mesmo, sempre.</p>
+        </div>
+      </details>
+      <button class="btn-draw" id="btn-draw" style="margin-top:20px">🎲 Sortear</button>
+    </section>
+
+    <section class="card" id="results">
+      <label>Sorteio feito! 🎉</label>
+      <p class="hint" style="margin:0 0 8px">
+        Copie o link de cada pessoa e envie só para ela (WhatsApp, e-mail...).
+        Ao abrir, ela descobre quem tirou — sem ver os outros resultados.
+      </p>
+      <div id="result-list"></div>
+      <div class="actions">
+        <button class="btn-ghost" id="btn-copy-all">📋 Copiar todos os links</button>
+        <button class="btn-ghost" id="btn-redraw">🔀 Sortear de novo</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>Feito para rodar 100% no navegador — nenhum dado sai do seu aparelho.</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- codificação do link individual ---------- */
+  function encodePayload(obj){
+    var json = JSON.stringify(obj);
+    var bytes = new TextEncoder().encode(json);
+    var bin = "";
+    bytes.forEach(function(b){ bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  }
+  function decodePayload(str){
+    var b64 = str.replace(/-/g,"+").replace(/_/g,"/");
+    while (b64.length % 4) b64 += "=";
+    var bin = atob(b64);
+    var bytes = Uint8Array.from(bin, function(c){ return c.charCodeAt(0); });
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  /* ---------- modo revelação ---------- */
+  var params = new URLSearchParams(location.search);
+  var token = params.get("r");
+  if (token) {
+    try {
+      var data = decodePayload(token);
+      if (data && data.from && data.to) {
+        $("organizer").style.display = "none";
+        $("reveal").classList.add("show");
+        $("reveal-who").textContent = "Oi, " + data.from + "! 👋";
+        $("reveal-name").textContent = data.to;
+        $("btn-reveal").addEventListener("click", function(){
+          $("reveal-name").classList.remove("hidden-name");
+          $("reveal-sub").textContent = "Guarda segredo! 🤫";
+          this.style.display = "none";
+          confetti();
+        });
+        return;
+      }
+    } catch(e){ /* link inválido: cai no modo organizador */ }
+  }
+
+  /* ---------- organizador ---------- */
+  var namesEl = $("names"), exclEl = $("exclusions");
+
+  try {
+    namesEl.value = localStorage.getItem("amigo-secreto-nomes") || "";
+    exclEl.value  = localStorage.getItem("amigo-secreto-restricoes") || "";
+  } catch(e){}
+
+  function parseNames(){
+    var seen = {}, list = [];
+    namesEl.value.split("\n").forEach(function(line){
+      var n = line.trim();
+      if (n && !seen[n.toLowerCase()]) { seen[n.toLowerCase()] = true; list.push(n); }
+    });
+    return list;
+  }
+  function updateCount(){
+    var n = parseNames().length;
+    $("count").textContent = n + (n === 1 ? " participante" : " participantes") +
+      (n < 3 ? " — precisa de pelo menos 3 para sortear" : "");
+    try {
+      localStorage.setItem("amigo-secreto-nomes", namesEl.value);
+      localStorage.setItem("amigo-secreto-restricoes", exclEl.value);
+    } catch(e){}
+  }
+  namesEl.addEventListener("input", updateCount);
+  exclEl.addEventListener("input", updateCount);
+  updateCount();
+
+  function parseExclusions(names){
+    var byLower = {};
+    names.forEach(function(n){ byLower[n.toLowerCase()] = n; });
+    var banned = {}; // nome -> { nomeProibido: true }
+    var invalid = [];
+    exclEl.value.split("\n").forEach(function(line){
+      var t = line.trim();
+      if (!t) return;
+      var parts = t.split(">");
+      if (parts.length !== 2) { invalid.push(t); return; }
+      var a = byLower[parts[0].trim().toLowerCase()];
+      var b = byLower[parts[1].trim().toLowerCase()];
+      if (!a || !b) { invalid.push(t); return; }
+      (banned[a] = banned[a] || {})[b] = true;
+    });
+    return { banned: banned, invalid: invalid };
+  }
+
+  function shuffle(arr){
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  /* Sorteio com backtracking: garante solução válida se ela existir. */
+  function draw(names, banned){
+    var givers = shuffle(names.slice());
+    // quem tem mais restrições escolhe primeiro (acha solução mais rápido)
+    givers.sort(function(a,b){
+      var ca = banned[a] ? Object.keys(banned[a]).length : 0;
+      var cb = banned[b] ? Object.keys(banned[b]).length : 0;
+      return cb - ca;
+    });
+    var used = {}, result = {};
+    function solve(i){
+      if (i === givers.length) return true;
+      var giver = givers[i];
+      var options = shuffle(names.filter(function(candidate){
+        return candidate !== giver && !used[candidate] &&
+               !(banned[giver] && banned[giver][candidate]);
+      }));
+      for (var k = 0; k < options.length; k++) {
+        used[options[k]] = true;
+        result[giver] = options[k];
+        if (solve(i + 1)) return true;
+        delete used[options[k]];
+        delete result[giver];
+      }
+      return false;
+    }
+    return solve(0) ? result : null;
+  }
+
+  function showError(msg){
+    var el = $("error");
+    el.textContent = msg;
+    el.classList.toggle("show", !!msg);
+  }
+
+  var lastLinks = [];
+
+  function doDraw(){
+    showError("");
+    var names = parseNames();
+    if (names.length < 3) {
+      showError("Adicione pelo menos 3 participantes (um por linha) para sortear.");
+      return;
+    }
+    var parsed = parseExclusions(names);
+    if (parsed.invalid.length) {
+      showError("Não entendi estas restrições: " + parsed.invalid.join(" · ") +
+        ". Use o formato \"Nome > Nome\" com nomes exatamente como na lista.");
+      return;
+    }
+    var result = draw(names, parsed.banned);
+    if (!result) {
+      showError("Não foi possível sortear com essas restrições — alguém ficaria sem opção. " +
+        "Remova alguma restrição e tente de novo.");
+      return;
+    }
+    var base = location.origin + location.pathname;
+    lastLinks = names.map(function(name){
+      return { name: name, url: base + "?r=" + encodePayload({ from: name, to: result[name] }) };
+    });
+    renderResults();
+    $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function renderResults(){
+    var list = $("result-list");
+    list.innerHTML = "";
+    lastLinks.forEach(function(item){
+      var row = document.createElement("div");
+      row.className = "result-row";
+      var span = document.createElement("span");
+      span.className = "name";
+      span.textContent = "🎁 " + item.name;
+      var btn = document.createElement("button");
+      btn.className = "btn-copy";
+      btn.textContent = "Copiar link";
+      btn.addEventListener("click", function(){
+        copyText(item.url, btn);
+      });
+      row.appendChild(span);
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+    $("results").classList.add("show");
+  }
+
+  function copyText(text, btn){
+    function done(){
+      if (!btn) return;
+      var old = btn.textContent;
+      btn.textContent = "✓ Copiado!";
+      btn.classList.add("copied");
+      setTimeout(function(){ btn.textContent = old; btn.classList.remove("copied"); }, 1800);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+    } else { fallback(); }
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch(e){}
+      document.body.removeChild(ta);
+      done();
+    }
+  }
+
+  $("btn-draw").addEventListener("click", doDraw);
+  $("btn-redraw").addEventListener("click", doDraw);
+  $("btn-copy-all").addEventListener("click", function(){
+    var text = lastLinks.map(function(i){ return i.name + ": " + i.url; }).join("\n");
+    copyText(text, this);
+  });
+
+  /* ---------- confete simples ---------- */
+  function confetti(){
+    var colors = ["#c0392b","#e9b44c","#1e7d4f","#ffffff"];
+    for (var i = 0; i < 70; i++) {
+      var p = document.createElement("div");
+      var size = 6 + Math.random() * 7;
+      p.style.cssText =
+        "position:fixed;top:-14px;z-index:999;pointer-events:none;border-radius:2px;" +
+        "left:" + (Math.random() * 100) + "vw;width:" + size + "px;height:" + (size * .6) + "px;" +
+        "background:" + colors[i % colors.length] + ";" +
+        "transition:transform " + (1.6 + Math.random() * 1.4) + "s ease-in, opacity .4s ease-in " +
+        (1.6 + Math.random()) + "s;";
+      document.body.appendChild(p);
+      (function(el){
+        requestAnimationFrame(function(){
+          el.style.transform = "translateY(110vh) rotate(" + (Math.random() * 720 - 360) + "deg)";
+          el.style.opacity = "0";
+        });
+        setTimeout(function(){ el.remove(); }, 3600);
+      })(p);
+    }
+  }
+})();
+</script>
+</body>
+</html>
