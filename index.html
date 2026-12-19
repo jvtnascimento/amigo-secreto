@@ -58,10 +58,16 @@
   .btn-copy{background:var(--green);color:#fff;padding:9px 14px;font-size:13px;white-space:nowrap}
   .btn-copy:hover{background:#17663f}
   .btn-copy.copied{background:var(--gold);color:#4a3505}
-  .btn-wa{background:#1faa55;color:#fff;padding:9px 12px;font-size:13px;white-space:nowrap}
-  .btn-wa:hover{background:#178a44}
-  .btn-sms{background:#eef3ef;color:var(--ink);padding:9px 12px;font-size:13px;white-space:nowrap}
-  .btn-sms:hover{background:#e0eae1}
+  .btn-icon{width:40px;height:40px;padding:0;border-radius:50%;display:inline-flex;
+    align-items:center;justify-content:center;flex:none}
+  .btn-icon svg{width:20px;height:20px;fill:currentColor}
+  .btn-wa{background:#25d366;color:#fff}
+  .btn-wa:hover{background:#1eb85a}
+  .btn-share{background:#eef3ef;color:var(--ink)}
+  .btn-share:hover{background:#e0eae1}
+  .btn-copy{background:#eef3ef;color:var(--ink)}
+  .btn-copy:hover{background:#e0eae1}
+  .btn-copy.copied{background:var(--gold);color:#4a3505}
   .result-row{flex-wrap:wrap}
   .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
   .actions button{flex:1;min-width:160px}
@@ -111,7 +117,7 @@
         <label for="names">Participantes</label>
         <textarea id="names" rows="8" placeholder="Um por linha — nome e, se quiser, o celular:&#10;Ana, 11 99999-1111&#10;Bruno, 11 99999-2222&#10;Carla&#10;Diego"></textarea>
         <p class="count" id="count">0 participantes</p>
-        <p class="hint">Com o celular, o site gera botões para enviar o link de cada pessoa direto pelo seu WhatsApp ou SMS — de graça, do seu próprio número. Sem celular, é só copiar o link.</p>
+        <p class="hint">Com o celular, o site gera um botão para enviar o link de cada pessoa direto pelo seu WhatsApp — de graça, do seu próprio número. Sem celular, é só copiar o link.</p>
       </div>
       <details>
         <summary>Restrições (opcional)</summary>
@@ -389,39 +395,37 @@
         row.appendChild(avatar);
       }
       row.appendChild(span);
-      var msg = "Oi, " + item.name + "! 🎁 O sorteio do amigo secreto foi feito. " +
-        "Abra este link (só você!) para descobrir quem você tirou: " + item.url;
-      if (item.phone) {
-        var wa = document.createElement("button");
-        wa.className = "btn-wa";
-        wa.textContent = "WhatsApp";
-        wa.addEventListener("click", function(){
-          window.open("https://wa.me/" + item.phone + "?text=" + encodeURIComponent(msg), "_blank");
-        });
-        row.appendChild(wa);
-        var sms = document.createElement("button");
-        sms.className = "btn-sms";
-        sms.textContent = "SMS";
-        sms.addEventListener("click", function(){
-          location.href = "sms:+" + item.phone + "?&body=" + encodeURIComponent(msg);
-        });
-        row.appendChild(sms);
-      } else if (navigator.share) {
-        var share = document.createElement("button");
-        share.className = "btn-wa";
-        share.textContent = "Enviar";
-        share.addEventListener("click", function(){
-          navigator.share({ title: "Amigo Secreto", text: msg }).catch(function(){});
-        });
-        row.appendChild(share);
+      var msg = "Oi, " + item.name + "! \u{1F381} O sorteio do amigo secreto foi feito. " +
+        "Abra este link (s\u00f3 voc\u00ea!) para descobrir quem voc\u00ea tirou: " + item.url;
+      var ICONS = {
+        whatsapp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>',
+        share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92Z"/></svg>',
+        link: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5Z"/></svg>'
+      };
+      function iconBtn(cls, icon, title, onClick){
+        var b = document.createElement("button");
+        b.className = "btn-icon " + cls;
+        b.innerHTML = icon;
+        b.title = title;
+        b.setAttribute("aria-label", title);
+        b.addEventListener("click", onClick);
+        return b;
       }
-      var btn = document.createElement("button");
-      btn.className = "btn-copy";
-      btn.textContent = "Copiar link";
-      btn.addEventListener("click", function(){
-        copyText(item.url, btn);
-      });
-      row.appendChild(btn);
+      if (item.phone) {
+        row.appendChild(iconBtn("btn-wa", ICONS.whatsapp, "Enviar pelo WhatsApp", function(){
+          window.open("https://wa.me/" + item.phone + "?text=" + encodeURIComponent(msg), "_blank");
+        }));
+      }
+      row.appendChild(iconBtn("btn-share", ICONS.share, "Compartilhar", function(){
+        if (navigator.share) {
+          navigator.share({ title: "Amigo Secreto", text: msg }).catch(function(){});
+        } else {
+          copyText(msg, this);
+        }
+      }));
+      row.appendChild(iconBtn("btn-copy", ICONS.link, "Copiar link", function(){
+        copyText(item.url, this);
+      }));
       list.appendChild(row);
     });
     $("results").classList.add("show");
@@ -431,9 +435,14 @@
     function done(){
       if (!btn) return;
       var old = btn.textContent;
-      btn.textContent = "✓ Copiado!";
-      btn.classList.add("copied");
-      setTimeout(function(){ btn.textContent = old; btn.classList.remove("copied"); }, 1800);
+      if (btn.classList.contains("btn-icon")) {
+        btn.classList.add("copied");
+        setTimeout(function(){ btn.classList.remove("copied"); }, 1800);
+      } else {
+        btn.textContent = "\u2713 Copiado!";
+        btn.classList.add("copied");
+        setTimeout(function(){ btn.textContent = old; btn.classList.remove("copied"); }, 1800);
+      }
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
