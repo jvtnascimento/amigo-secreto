@@ -111,8 +111,9 @@
 
   <!-- Organizador -->
   <main id="organizer">
-    <section class="card">
+    <section class="card" id="form-card">
       <div class="error" id="error"></div>
+      <div id="fixed-list" style="display:none"></div>
       <div class="field">
         <label for="names">Participantes</label>
         <textarea id="names" rows="8" placeholder="Um por linha — nome e, se quiser, o celular:&#10;Ana, 11 99999-1111&#10;Bruno, 11 99999-2222&#10;Carla&#10;Diego"></textarea>
@@ -220,6 +221,37 @@
     exclEl.value  = localStorage.getItem("amigo-secreto-restricoes") || "";
     detailsEl.value = localStorage.getItem("amigo-secreto-detalhes") || "";
   } catch(e){}
+
+  /* Modo organizador fixo: dados vêm no fragmento #org=... do link (não vão para o servidor
+     nem ficam publicados no código do site). Esconde os campos e mostra a lista pronta. */
+  var orgToken = new URLSearchParams(location.hash.replace(/^#/, "")).get("org");
+  if (orgToken) {
+    try {
+      var org = decodePayload(orgToken);
+      if (org && org.participants) {
+        namesEl.value = org.participants;
+        exclEl.value = org.restrictions || "";
+        detailsEl.value = org.details || "";
+        var fixed = $("fixed-list");
+        var namesOnly = org.participants.split("\n").map(function(line){
+          return line.split(",")[0].trim();
+        }).filter(Boolean);
+        fixed.innerHTML = "";
+        var title = document.createElement("label");
+        title.textContent = "Participantes (" + namesOnly.length + ")";
+        fixed.appendChild(title);
+        var listP = document.createElement("p");
+        listP.className = "hint";
+        listP.style.fontSize = "15px";
+        listP.textContent = namesOnly.join(" · ");
+        fixed.appendChild(listP);
+        fixed.style.display = "block";
+        document.querySelectorAll("#form-card .field, #form-card details").forEach(function(el){
+          el.style.display = "none";
+        });
+      }
+    } catch(e){ /* link inválido: mostra o formulário normal */ }
+  }
 
   function parsePeople(){
     var seen = {}, list = [];
