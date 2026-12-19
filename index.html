@@ -455,7 +455,13 @@
       }
       if (item.phone) {
         row.appendChild(iconBtn("btn-wa", ICONS.whatsapp, "Enviar pelo WhatsApp", function(){
-          window.open("https://wa.me/" + item.phone + "?text=" + encodeURIComponent(msg), "_blank");
+          /* wa.me/api.whatsapp.com est\u00e3o convertendo emojis em \uFFFD no redirecionamento;
+             no celular, abre o app direto pelo esquema whatsapp:// */
+          if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+            location.href = "whatsapp://send?phone=" + item.phone + "&text=" + encodeURIComponent(msg);
+          } else {
+            window.open("https://wa.me/" + item.phone + "?text=" + encodeURIComponent(msg), "_blank");
+          }
         }));
       }
       row.appendChild(iconBtn("btn-share", ICONS.share, "Compartilhar", function(){
